@@ -1,54 +1,95 @@
 name: Publish to NuGet
 
+# A push to main publishes the project's <Version> when its tag v<Version> does not exist yet,
+# then creates that tag. A push that leaves the version unchanged publishes nothing.
+# Run by hand with an existing tag to publish that tag again (a version already on nuget.org is skipped).
+
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
         description: Existing tag to publish, for example v3.0.0
         required: true
 
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write # to push the new tag
       id-token: write # NuGet Trusted Publishing: GitHub's token is exchanged for a one-hour NuGet key
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      INPUT_TAG: ${{ inputs.tag }}
     steps:
       - name: Check the tag's form
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag '$TAG' is not v<major>.<minor>.<patch>"
+          if ! [[ "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$INPUT_TAG' is not v<major>.<minor>.<patch>"
             exit 1
           fi
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - name: Install PC/SC
-        run: sudo apt-get update && sudo apt-get install -y libpcsclite1
-      - name: Check that the tag matches the project version
+      - name: Decide what to publish
+        id: version
         run: |
-          project=$(dotnet msbuild src/BashChelik/BashChelik.csproj -getProperty:Version)
-          if [ "${TAG#v}" != "$project" ]; then
-            echo "::error::Tag '$TAG' does not match the project version '$project'"
+          version=$(dotnet msbuild src/BashChelik/BashChelik.csproj -getProperty:Version)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Project version '$version' is not <major>.<minor>.<patch>"
             exit 1
           fi
+          tag="v$version"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$INPUT_TAG" != "$tag" ]; then
+              echo "::error::Tag '$INPUT_TAG' does not match the project version '$version'"
+              exit 1
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "new-tag=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::notice::Version $version is already tagged ($tag); nothing to publish"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Publishing new version $version"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "new-tag=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Install PC/SC
+        if: steps.version.outputs.publish == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libpcsclite1
       - name: Build
+        if: steps.version.outputs.publish == 'true'
         run: dotnet build BashChelik.slnx -c Release -p:ContinuousIntegrationBuild=true
       - name: Test
+        if: steps.version.outputs.publish == 'true'
         run: dotnet test -c Release --no-build
       - name: Pack
+        if: steps.version.outputs.publish == 'true'
         run: dotnet pack src/BashChelik/BashChelik.csproj -c Release --no-build -o artifacts -p:ContinuousIntegrationBuild=true -p:RepositoryCommit=$(git rev-parse HEAD)
       - name: Sign in to NuGet
+        if: steps.version.outputs.publish == 'true'
         id: login
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Push to NuGet
+        if: steps.version.outputs.publish == 'true'
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Tag the published commit
+        if: steps.version.outputs.new-tag == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$TAG" -m "BashChelik ${TAG#v}" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
