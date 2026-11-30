@@ -8,6 +8,8 @@
 *.sln.docstates
 # png file from smart card, created by sample
 *.png
+# the logo is a png on purpose
+!docs/images/*.png
 # certificate file from smart card, created by sample 
 *.cer
 
