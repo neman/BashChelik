@@ -113,6 +113,24 @@ public class DocumentReaderTests
     }
 
     [Fact]
+    public void ReadAll_reads_the_whole_document_in_one_transaction_and_closes_the_card()
+    {
+        var card = InventedDocuments.IdentityCard().Card();
+
+        var document = DocumentReader.ReadAll(card, TestContext.Current.CancellationToken);
+
+        Assert.Same(DocumentKind.IdentityCard, document.Kind);
+        Assert.Equal("012345678", document.DocumentData.Number);
+        Assert.Equal("Ćirić", document.PersonalData.Surname);
+        Assert.Equal("Njegoševa", document.Address.Street);
+        Assert.Equal(InventedDocuments.FakeJpeg, document.Portrait.ToJpeg());
+        Assert.Equal(2, document.HolderCertificates.Count);
+        Assert.Equal(2, card.TransactionsBegun); // one to recognise the document, one to read it
+        Assert.Equal(card.TransactionsBegun, card.TransactionsEnded);
+        Assert.True(card.Disposed);
+    }
+
+    [Fact]
     public void Each_read_is_one_transaction()
     {
         var card = InventedDocuments.IdentityCard().Card();

@@ -35,9 +35,12 @@ public sealed class DocumentReader : IDisposable
         Open(PcscCardChannel.Connect(readerName), ct);
 
     /// <summary>Opens the document in <paramref name="readerName"/>, reads all of it and closes it.</summary>
-    public static IdentityDocument ReadAll(string readerName, CancellationToken ct = default)
+    public static IdentityDocument ReadAll(string readerName, CancellationToken ct = default) =>
+        ReadAll(PcscCardChannel.Connect(readerName), ct);
+
+    internal static IdentityDocument ReadAll(ICardChannel channel, CancellationToken ct)
     {
-        using var reader = Open(readerName, ct);
+        using var reader = Open(channel, ct);
         return reader.ReadDocument(ct);
     }
 
