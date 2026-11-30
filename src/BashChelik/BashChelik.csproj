@@ -6,17 +6,19 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>BashChelik</RootNamespace>
     <PackageId>BashChelik</PackageId>
-    <Version>3.0.0</Version>
+    <Version>3.0.1</Version>
     <Authors>neman</Authors>
     <Description>Reads Serbian identity cards, foreigner identity cards and residence permits from their chip through a PC/SC card reader, without the Ministry of Interior's CelikAPI. Built for Windows, Linux and macOS; reading a card has been tried on Windows and on Ubuntu under WSL 2.</Description>
     <PackageTags>serbia;eid;identity-card;licna-karta;smart-card;pcsc</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <RepositoryUrl>https://github.com/neman/BashChelik</RepositoryUrl>
     <PackageProjectUrl>https://github.com/neman/BashChelik</PackageProjectUrl>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\docs\images\icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="PCSC" Version="7.0.1" />

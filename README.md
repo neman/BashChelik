@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/neman/BashChelik/main/docs/images/logo.png" alt="BashChelik logo: a gold card chip whose contacts form the letters BC" width="128">
+
 # BashChelik
 
 Reads Serbian electronic identity documents from their chip through any PC/SC card reader: the document data, the holder's personal data and address, the portrait and the holder's certificates.
