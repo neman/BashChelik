@@ -14,6 +14,13 @@ public class PcscCardChannelTests
     }
 
     [Fact]
+    public void The_card_is_connected_shared()
+    {
+        // Other applications can use the reader between two reads; each read holds it only for its own transaction.
+        Assert.Equal(SCardShareMode.Shared, PcscCardChannel.ShareMode);
+    }
+
+    [Fact]
     public void Ending_a_transaction_never_throws()
     {
         var transaction = new QuietTransaction(new ThrowsOnDispose());

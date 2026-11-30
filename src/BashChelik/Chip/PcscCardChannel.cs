@@ -21,6 +21,9 @@ internal sealed class PcscCardChannel : ICardChannel
 
     public byte[] Atr { get; }
 
+    /// <summary>The card is always connected shared, so other applications can use the reader between two reads.</summary>
+    internal const SCardShareMode ShareMode = SCardShareMode.Shared;
+
     /// <summary>The names of the connected readers; empty when there are none.</summary>
     public static string[] ListReaders()
     {
@@ -43,7 +46,7 @@ internal sealed class PcscCardChannel : ICardChannel
         try
         {
             context = ContextFactory.Instance.Establish(SCardScope.System);
-            reader = context.ConnectReader(readerName, SCardShareMode.Shared, SCardProtocol.Any);
+            reader = context.ConnectReader(readerName, ShareMode, SCardProtocol.Any);
             return new PcscCardChannel(context, reader, readerName, reader.GetAttrib(SCardAttribute.AtrString));
         }
         catch (Exception e) when (e is PCSCException || IsPcscUnavailable(e))
@@ -79,7 +82,7 @@ internal sealed class PcscCardChannel : ICardChannel
             // Another application reset the shared card; reconnect once. Every read selects its applet again.
             try
             {
-                _reader.Reconnect(SCardShareMode.Shared, SCardProtocol.Any, SCardReaderDisposition.Leave);
+                _reader.Reconnect(ShareMode, SCardProtocol.Any, SCardReaderDisposition.Leave);
                 return new QuietTransaction(_reader.Transaction(SCardReaderDisposition.Leave));
             }
             catch (Exception retry) when (retry is PCSCException)

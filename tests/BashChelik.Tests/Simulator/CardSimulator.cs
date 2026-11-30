@@ -66,9 +66,9 @@ internal sealed class CardSimulator : ICardChannel
         return new Transaction(this);
     }
 
-    public void Dispose()
-    {
-    }
+    public bool Disposed { get; private set; }
+
+    public void Dispose() => Disposed = true;
 
     private ResponseApdu SelectApplet(byte[] command)
     {
