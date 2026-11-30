@@ -52,7 +52,3 @@ The automatic tests use a simulated chip. How to read a real document by hand on
 ## Version 3
 
 Versions 1 and 2 wrapped the Ministry's CelikAPI DLL and were never published as a package. Version 3 is a new library with a new API.
-
-## Acknowledgments
-
-Special thanks to my friend [Buda](https://twitter.com/buda81) for the initial project idea. [Saobracajna.NET](https://github.com/clearpath/Saobracajna.NET) was the inspiration for the first version's structure.
