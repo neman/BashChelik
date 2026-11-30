@@ -4,11 +4,14 @@ A version reaches nuget.org from GitHub, through `.github/workflows/publish.yml`
 
 ## A new version
 
-1. Set `<Version>` in `src/BashChelik/BashChelik.csproj` and merge that change into `main`.
-2. Tag the merge commit `v<version>`, for example `v3.1.0`, and push the tag.
-3. The workflow checks that the tag matches the project version, builds, runs the tests, packs and publishes. nuget.org shows the version after its own checks, usually within 15 minutes.
+Raise `<Version>` in `src/BashChelik/BashChelik.csproj`, for example to `3.1.0`, in a pull request, and merge it into `main`. That is the whole release. The workflow runs on every push to `main`:
 
-To publish a tag that already exists (a run that failed, or a tag pushed before the workflow existed), go to Actions → Publish to NuGet → Run workflow and enter the tag. A version that is already on nuget.org is skipped.
+- when the tag `v<Version>` already exists, the version is out and nothing is published;
+- when it does not, the workflow builds, runs the tests, packs, publishes to nuget.org and then creates the tag `v<Version>` on that commit.
+
+nuget.org shows the version after its own checks, usually within 15 minutes. Do not create the tag by hand: an existing tag tells the workflow the version is already out.
+
+To publish a tag that already exists (one created by hand, as `v3.0.0` was), go to Actions → Publish to NuGet → Run workflow and enter the tag. The tag must match the project's version at that commit, and a version that is already on nuget.org is skipped.
 
 ## One-time setup
 
