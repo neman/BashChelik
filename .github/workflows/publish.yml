@@ -1,0 +1,52 @@
+name: Publish to NuGet
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, for example v3.0.0
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # NuGet Trusted Publishing: GitHub's token is exchanged for a one-hour NuGet key
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install PC/SC
+        run: sudo apt-get update && sudo apt-get install -y libpcsclite1
+      - name: Check that the tag matches the project version
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not v<major>.<minor>.<patch>"
+            exit 1
+          fi
+          project=$(dotnet msbuild src/BashChelik/BashChelik.csproj -getProperty:Version)
+          if [ "${TAG#v}" != "$project" ]; then
+            echo "::error::Tag '$TAG' does not match the project version '$project'"
+            exit 1
+          fi
+      - name: Build
+        run: dotnet build BashChelik.slnx -c Release -p:ContinuousIntegrationBuild=true
+      - name: Test
+        run: dotnet test -c Release --no-build
+      - name: Pack
+        run: dotnet pack src/BashChelik/BashChelik.csproj -c Release --no-build -o artifacts -p:ContinuousIntegrationBuild=true -p:RepositoryCommit=$(git rev-parse HEAD)
+      - name: Sign in to NuGet
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push to NuGet
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
